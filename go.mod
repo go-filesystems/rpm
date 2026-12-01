@@ -7,5 +7,5 @@ require (
 	github.com/go-filesystems/cpio v0.8.0
 	github.com/go-filesystems/interface v0.6.0
 	github.com/klauspost/compress v1.20.5
-	github.com/ulikunitz/xz v0.5.17
+	github.com/ulikunitz/xz v0.5.18
 )
