@@ -34,6 +34,17 @@ const (
 	maxData  = 0x0fffffff
 )
 
+// maxValues bounds Count for every entry type whose accessor builds a slice:
+// Ints widens each value to 8 bytes (an INT8 entry is 8x its stored size) and
+// Strings builds a 16-byte string header per NUL-terminated string (up to 16x).
+// Under maxData alone one accessor call on a crafted 256 MiB package could take
+// 2 to 4 GiB (audit 2026-12-11, RPM-1). A header with an entry above this is
+// refused whole, like any other impossible entry. 1 Mi values is about ten
+// times the largest file list of any distribution package (a few 100 000 files)
+// and costs at most 16 MiB to materialise. BIN is exempt: Bytes aliases the
+// store and builds nothing.
+const maxValues = 1 << 20
+
 // Type is an index entry's value type, as stored in the entry's second u32.
 type Type uint32
 
@@ -183,6 +194,22 @@ func (h *Header) check(e Entry, what string) error {
 	if int64(e.Offset) > int64(len(h.data)) {
 		return fail("starts past the data store")
 	}
+	// Corrupt is decided first: only an entry that is well-formed can be
+	// declined for its size.
+	if err := h.extent(e, fail); err != nil {
+		return err
+	}
+	if e.Count > maxValues && e.Type != TypeBin && e.Type != TypeNull {
+		// This reader's own policy, stricter than rpm: a well-formed package
+		// declined, so ErrTooLarge and not ErrCorrupt.
+		return fmt.Errorf("rpm: %s header tag %d (type %d, count %d) has more than %d values: %w",
+			what, e.Tag, e.Type, e.Count, maxValues, ErrTooLarge)
+	}
+	return nil
+}
+
+// extent proves the entry's values lie inside the data store and are well formed.
+func (h *Header) extent(e Entry, fail func(string) error) error {
 	rest := h.data[e.Offset:]
 	switch e.Type {
 	case TypeNull:
@@ -292,6 +319,7 @@ func (h *Header) String(tag uint32) string {
 // at most one; a STRING_ARRAY yields Count of them.
 func (h *Header) Strings(tag uint32) []string {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, which the switch refuses.
 	if !ok {
 		return nil
 	}
@@ -316,6 +344,7 @@ func (h *Header) Strings(tag uint32) []string {
 // blob and reading it as numbers is never what a caller meant.
 func (h *Header) Ints(tag uint32) []int64 {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, whose width is 0.
 	if !ok {
 		return nil
 	}
@@ -383,6 +412,7 @@ func decodeInt(b []byte, width int) int64 {
 // and must not be written to.
 func (h *Header) Bytes(tag uint32) []byte {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, which the switch refuses.
 	if !ok {
 		return nil
 	}

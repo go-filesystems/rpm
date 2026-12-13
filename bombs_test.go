@@ -222,7 +222,7 @@ func TestAnXZDictionaryBombAllocatesNothing(t *testing.T) {
 func TestTheXZDictionaryCeilingIsExact(t *testing.T) {
 	defer func(old int) { xzMaxDictionary = old }(xzMaxDictionary)
 	data := bytes.Repeat([]byte("0123456789abcdef"), 1<<14) // 256 KiB
-	for _, prop := range []byte{40, 18} {                  // 4 GiB - 1, and 2 MiB
+	for _, prop := range []byte{40, 18} {                   // 4 GiB - 1, and 2 MiB
 		stream := xzValid(xzBlockSpec{prop, data})
 		decode := func(ceiling int) ([]byte, error) {
 			xzMaxDictionary = ceiling
