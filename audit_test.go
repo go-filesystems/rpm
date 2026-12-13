@@ -40,6 +40,26 @@ func TestAnEntryOverTheValueCeilingIsRefusedBomb(t *testing.T) {
 	}
 }
 
+// TestACorruptEntryOverTheCeilingIsStillCorrupt: the ceiling declines a well-formed
+// entry; a malformed one stays ErrCorrupt whatever its count.
+func TestACorruptEntryOverTheCeilingIsStillCorrupt(t *testing.T) {
+	n := uint32(maxValues + 1)
+	for name, c := range map[string]struct {
+		e     Entry
+		store []byte
+	}{
+		"int32 past a 16-byte store": {Entry{Tag: 5000, Type: TypeInt32, Count: n}, make([]byte, 16)},
+		"unknown type 99":            {Entry{Tag: 5000, Type: 99, Count: n}, make([]byte, 16)},
+		"unterminated string array":  {Entry{Tag: 5000, Type: TypeStringArray, Count: n}, []byte("abc")},
+	} {
+		pkg := assemble(rawHeader([]Entry{c.e}, c.store))
+		_, err := Metadata(bytes.NewReader(pkg), int64(len(pkg)))
+		if !errors.Is(err, ErrCorrupt) || errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: %v, want ErrCorrupt and not ErrTooLarge", name, err)
+		}
+	}
+}
+
 // TestTheValueCeilingIsExact: maxValues values pass, and the accessors then build
 // at most 16 MiB; one more is refused. BIN is exempt because Bytes builds nothing.
 func TestTheValueCeilingIsExact(t *testing.T) {

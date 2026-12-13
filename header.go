@@ -194,12 +194,22 @@ func (h *Header) check(e Entry, what string) error {
 	if int64(e.Offset) > int64(len(h.data)) {
 		return fail("starts past the data store")
 	}
+	// Corrupt is decided first: only an entry that is well-formed can be
+	// declined for its size.
+	if err := h.extent(e, fail); err != nil {
+		return err
+	}
 	if e.Count > maxValues && e.Type != TypeBin && e.Type != TypeNull {
 		// This reader's own policy, stricter than rpm: a well-formed package
 		// declined, so ErrTooLarge and not ErrCorrupt.
 		return fmt.Errorf("rpm: %s header tag %d (type %d, count %d) has more than %d values: %w",
 			what, e.Tag, e.Type, e.Count, maxValues, ErrTooLarge)
 	}
+	return nil
+}
+
+// extent proves the entry's values lie inside the data store and are well formed.
+func (h *Header) extent(e Entry, fail func(string) error) error {
 	rest := h.data[e.Offset:]
 	switch e.Type {
 	case TypeNull:
