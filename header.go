@@ -195,7 +195,10 @@ func (h *Header) check(e Entry, what string) error {
 		return fail("starts past the data store")
 	}
 	if e.Count > maxValues && e.Type != TypeBin && e.Type != TypeNull {
-		return fail("has more values than this reader will materialise")
+		// This reader's own policy, stricter than rpm: a well-formed package
+		// declined, so ErrTooLarge and not ErrCorrupt.
+		return fmt.Errorf("rpm: %s header tag %d (type %d, count %d) has more than %d values: %w",
+			what, e.Tag, e.Type, e.Count, maxValues, ErrTooLarge)
 	}
 	rest := h.data[e.Offset:]
 	switch e.Type {
@@ -306,6 +309,7 @@ func (h *Header) String(tag uint32) string {
 // at most one; a STRING_ARRAY yields Count of them.
 func (h *Header) Strings(tag uint32) []string {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, which the switch refuses.
 	if !ok {
 		return nil
 	}
@@ -330,6 +334,7 @@ func (h *Header) Strings(tag uint32) []string {
 // blob and reading it as numbers is never what a caller meant.
 func (h *Header) Ints(tag uint32) []int64 {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, whose width is 0.
 	if !ok {
 		return nil
 	}
@@ -397,6 +402,7 @@ func decodeInt(b []byte, width int) int64 {
 // and must not be written to.
 func (h *Header) Bytes(tag uint32) []byte {
 	e, ok := h.byTag[tag]
+	// Equivalent by construction: the zero Entry is TypeNull, which the switch refuses.
 	if !ok {
 		return nil
 	}

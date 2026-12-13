@@ -30,8 +30,8 @@ func TestAnEntryOverTheValueCeilingIsRefusedBomb(t *testing.T) {
 		pkg := assemble(rawHeader([]Entry{{Tag: 5000, Type: typ, Count: n}}, store))
 		var err error
 		got := allocated(func() { _, err = Metadata(bytes.NewReader(pkg), int64(len(pkg))) })
-		if !errors.Is(err, ErrCorrupt) {
-			t.Errorf("type %d, %d values: %v, want ErrCorrupt", typ, n, err)
+		if !errors.Is(err, ErrTooLarge) || errors.Is(err, ErrCorrupt) {
+			t.Errorf("type %d, %d values: %v, want ErrTooLarge and not ErrCorrupt", typ, n, err)
 		}
 		// Reading the header body is the only allocation: no accessor-sized slice.
 		if got > 2*uint64(len(store)) {
@@ -54,7 +54,7 @@ func TestTheValueCeilingIsExact(t *testing.T) {
 	}
 	var vs []int64
 	if got := allocated(func() { vs = m.Header.Ints(5000) }); got > 8*maxValues+1<<16 {
-		t.Errorf("Ints of maxValues values allocated %d bytes, want <= %d", got, 8*maxValues)
+		t.Errorf("Ints of maxValues values allocated %d bytes, want <= %d", got, 8*maxValues+1<<16)
 	}
 	if len(vs) != maxValues {
 		t.Errorf("Ints returned %d values", len(vs))
@@ -63,8 +63,8 @@ func TestTheValueCeilingIsExact(t *testing.T) {
 		t.Errorf("Bytes returned %d bytes: BIN must be exempt from the ceiling", len(b))
 	}
 	over := assemble(rawHeader([]Entry{{Tag: 5000, Type: TypeInt8, Count: maxValues + 1}}, store))
-	if _, err := Metadata(bytes.NewReader(over), int64(len(over))); !errors.Is(err, ErrCorrupt) {
-		t.Errorf("maxValues+1 values: %v, want ErrCorrupt", err)
+	if _, err := Metadata(bytes.NewReader(over), int64(len(over))); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("maxValues+1 values: %v, want ErrTooLarge", err)
 	}
 }
 

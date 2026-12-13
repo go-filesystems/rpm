@@ -96,7 +96,7 @@ fix (`TotalAlloc` or wall time around the call):
 | entries, real plus undeclared parent directories | unbounded | `MaxEntries` = 4 194 304, checked in the cpio walk before the list is built (`cpio.RecordsExactLimit`) |
 | `h.Int(tag)`, `h.String(tag)` | 64 Mi INT8 epoch: 603 994 688 bytes; 16 Mi empty strings as NAME: 285 222 360 bytes | first value only, nothing allocated |
 | string walking in a header | 8 arrays × 8 Mi strings over one 8 MiB store: 1.55 s (65 535 arrays over a 100 MB store: days) | total walked ≤ 2× the data store |
-| `h.Ints(tag)`, `h.Strings(tag)` | an INT8 or string-array entry of 256 Mi values: 8x to 16x its stored size (2 to 4 GiB) from one call | a header with an entry of more than `maxValues` = 1 Mi values (BIN exempt) is refused whole with `ErrCorrupt` at parse time; the accessors build at most 16 MiB (audit 2026-12-11, RPM-1; `TestAnEntryOverTheValueCeilingIsRefusedBomb`) |
+| `h.Ints(tag)`, `h.Strings(tag)` | an INT8 or string-array entry of 256 Mi values: 8x to 16x its stored size (2 to 4 GiB) from one call | a header with an entry of more than `maxValues` = 1 Mi values (BIN exempt) is refused whole with `ErrTooLarge` at parse time (a well-formed package this reader declines to hold); the accessors build at most 16 MiB (audit 2026-12-11, RPM-1; `TestAnEntryOverTheValueCeilingIsRefusedBomb`) |
 | header counts | 1 Mi entries, 256 MiB | rpm's own `HEADER_TAGS_MAX` 65 535 and `HEADER_DATA_MAX` 0x0fffffff (`lib/header.cc`) |
 | a cpio size field with a sign | `Open` never returned (cpio < v0.7.0) | refused: `go-filesystems/cpio` v0.8.0 |
 
