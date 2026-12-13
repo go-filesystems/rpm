@@ -34,6 +34,17 @@ const (
 	maxData  = 0x0fffffff
 )
 
+// maxValues bounds Count for every entry type whose accessor builds a slice:
+// Ints widens each value to 8 bytes (an INT8 entry is 8x its stored size) and
+// Strings builds a 16-byte string header per NUL-terminated string (up to 16x).
+// Under maxData alone one accessor call on a crafted 256 MiB package could take
+// 2 to 4 GiB (audit 2026-12-11, RPM-1). A header with an entry above this is
+// refused whole, like any other impossible entry. 1 Mi values is about ten
+// times the largest file list of any distribution package (a few 100 000 files)
+// and costs at most 16 MiB to materialise. BIN is exempt: Bytes aliases the
+// store and builds nothing.
+const maxValues = 1 << 20
+
 // Type is an index entry's value type, as stored in the entry's second u32.
 type Type uint32
 
@@ -182,6 +193,9 @@ func (h *Header) check(e Entry, what string) error {
 	}
 	if int64(e.Offset) > int64(len(h.data)) {
 		return fail("starts past the data store")
+	}
+	if e.Count > maxValues && e.Type != TypeBin && e.Type != TypeNull {
+		return fail("has more values than this reader will materialise")
 	}
 	rest := h.data[e.Offset:]
 	switch e.Type {
